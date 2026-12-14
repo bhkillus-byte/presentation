@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Динамика показателя по кварталам (2025–2026)</title>
+<style>
+  :root {
+    --bg-color: #ffffff;
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --grid-color: #e2e8f0;
+    --accent-1: #6366f1;
+    --accent-2: #ec4899;
+    --accent-soft: rgba(99, 102, 241, 0.14);
+    --card-bg: #ffffff;
+    --border-subtle: #e2e8f0;
+    --pill-bg: #f1f5f9;
+  }
+
+  body.theme-ocean {
+    --accent-1: #0284c7;
+    --accent-2: #10b981;
+    --accent-soft: rgba(2, 132, 199, 0.14);
+  }
+
+  body.theme-sunset {
+    --accent-1: #f97316;
+    --accent-2: #e11d48;
+    --accent-soft: rgba(249, 115, 22, 0.14);
+  }
+
+  body.theme-dark {
+    --bg-color: #0f172a;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --grid-color: #1e293b;
+    --card-bg: #1e293b;
+    --border-subtle: #334155;
+    --pill-bg: #1e293b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 980px;
+  }
+
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .title-group h1 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    outline: none;
+    border-bottom: 1px dashed transparent;
+    transition: border-color 0.2s;
+  }
+
+  .title-group h1:hover, .title-group h1:focus {
+    border-bottom-color: var(--text-muted);
+  }
+
+  .title-group p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .control-group {
+    display: inline-flex;
+    background: var(--pill-bg);
+    padding: 4px;
+    border-radius: 10px;
+    gap: 4px;
+  }
+
+  button.btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  button.btn:hover {
+    color: var(--text-main);
+  }
+
+  button.btn.active {
+    background: var(--bg-color);
+    color: var(--text-main);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+
+  .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+
+  .swatch:hover {
+    transform: scale(1.1);
+  }
+
+  .swatch.active {
+    border-color: var(--text-main);
+    transform: scale(1.1);
+  }
+
+  .chart-wrapper {
+    position: relative;
+    width: 100%;
+    user-select: none;
+  }
+
+  svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  .grid-line {
+    stroke: var(--grid-color);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+  }
+
+  .axis-label {
+    fill: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .quarter-label {
+    fill: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    transition: fill 0.2s, font-size 0.2s;
+  }
+
+  .quarter-label.highlighted {
+    fill: var(--text-main);
+    font-weight: 700;
+  }
+
+  .value-label {
+    fill: var(--text-main);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    transition: transform 0.2s ease, fill 0.2s ease;
+    pointer-events: none;
+  }
+
+  .delta-pill-bg {
+    fill: var(--pill-bg);
+    stroke: var(--border-subtle);
+    stroke-width: 1;
+    transition: all 0.2s ease;
+  }
+
+  .delta-pill-text {
+    fill: var(--accent-1);
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .segment-hit {
+    stroke: transparent;
+    stroke-width: 28;
+    fill: none;
+    cursor: pointer;
+  }
+
+  .segment-line {
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    fill: none;
+    transition: stroke-width 0.2s ease, opacity 0.2s ease;
+    pointer-events: none;
+  }
+
+  .point-circle {
+    fill: var(--bg-color);
+    stroke-width: 4;
+    cursor: pointer;
+    transition: r 0.2s ease, stroke-width 0.2s ease;
+  }
+
+  .bar-rect {
+    cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px 16px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+    opacity: 0;
+    transform: translate(-50%, -115%);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 20;
+    min-width: 185px;
+  }
+
+  .tooltip.visible {
+    opacity: 1;
+    transform: translate(-50%, -122%);
+  }
+
+  .tooltip-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .tooltip-main {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text-main);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .tooltip-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent-1);
+  }
+
+  .tooltip-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .hint-footer {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  body.clean-mode .controls,
+  body.clean-mode .hint-footer,
+  body.clean-mode .title-group p {
+    display: none;
+  }
+
+  .exit-clean-btn {
+    display: none;
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: var(--pill-bg);
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    opacity: 0.4;
+    transition: opacity 0.2s;
+  }
+
+  .exit-clean-btn:hover {
+    opacity: 1;
+  }
+
+  body.clean-mode .exit-clean-btn {
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="top-bar">
+    <div class="title-group">
+      <h1 contenteditable="true" spellcheck="false">Динамика показателя по кварталам (2025–2026)</h1>
+      <p>Наведите на точку или отрезок линии, чтобы увидеть точный прирост между кварталами. Заголовок можно редактировать кликом.</p>
+    </div>
+
+    <div class="controls">
+      <div class="control-group" role="group" aria-label="Тип графика">
+        <button class="btn active" id="btn-line" onclick="setChartType('line')">Линия</button>
+        <button class="btn" id="btn-bar" onclick="setChartType('bar')">Столбцы</button>
+      </div>
+
+      <div class="control-group" role="group" aria-label="Подписи прироста">
+        <button class="btn active" id="btn-deltas" onclick="toggleDeltas()">Прирост на отрезках</button>
+      </div>
+
+      <div class="control-group" style="padding: 5px 8px; gap: 8px;" aria-label="Цветовая тема">
+        <button class="swatch active" style="background: linear-gradient(135deg, #6366f1, #ec4899);" onclick="setTheme('default', this)" title="Индиго / Розовый"></button>
+        <button class="swatch" style="background: linear-gradient(135deg, #0284c7, #10b981);" onclick="setTheme('ocean', this)" title="Океан / Изумруд"></button>
+        <button class="swatch" style="background: linear-gradient(135deg, #f97316, #e11d48);" onclick="setTheme('sunset', this)" title="Закат / Коралл"></button>
+        <button class="swatch" style="background: #0f172a; border-color: #64748b;" onclick="setTheme('dark', this)" title="Тёмный слайд"></button>
+      </div>
+
+      <div class="control-group">
+        <button class="btn" onclick="toggleCleanMode()" title="Скрыть кнопки для показа на слайде">Режим слайда</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-wrapper" id="chart-wrapper">
+    <svg id="chart-svg" viewBox="0 0 920 430" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="tooltip" id="tooltip">
+      <div class="tooltip-title" id="tt-title"></div>
+      <div class="tooltip-main">
+        <span id="tt-val"></span>
+        <span class="tooltip-badge" id="tt-delta"></span>
+      </div>
+      <div class="tooltip-sub" id="tt-sub"></div>
+    </div>
+  </div>
+
+  <div class="hint-footer">
+    Подсказка: нажмите «Режим слайда», чтобы скрыть панель управления перед демонстрацией или скриншотом.
+  </div>
+</div>
+
+<button class="exit-clean-btn" onclick="toggleCleanMode()">Вернуть панель</button>
+
+<script>
+  const data = [
+    { label: '1 кв. 2025', value: 5.5 },
+    { label: '2 кв. 2025', value: 6.5 },
+    { label: '3 кв. 2025', value: 7.3 },
+    { label: '4 кв. 2025', value: 7.5 },
+    { label: '1 кв. 2026', value: 7.8 },
+    { label: '2 кв. 2026', value: 8.1 },
+    { label: '3 кв. 2026', value: 8.2 }
+  ];
+
+  let chartType = 'line';
+  let showDeltas = true;
+
+  const svg = document.getElementById('chart-svg');
+  const tooltip = document.getElementById('tooltip');
+  const ttTitle = document.getElementById('tt-title');
+  const ttVal = document.getElementById('tt-val');
+  const ttDelta = document.getElementById('tt-delta');
+  const ttSub = document.getElementById('tt-sub');
+
+  const width = 920;
+  const height = 430;
+  const pad = { top: 55, right: 45, bottom: 55, left: 55 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const yMin = 5.0;
+  const yMax = 8.6;
+  const yTicks = [5, 6, 7, 8];
+
+  function fmt(num) {
+    return num.toFixed(1).replace('.', ',');
+  }
+
+  function fmtSigned(num) {
+    const sign = num > 0 ? '+' : '';
+    return sign + num.toFixed(1).replace('.', ',');
+  }
+
+  function getY(val) {
+    return pad.top + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+  }
+
+  function getX(index) {
+    if (chartType === 'line') {
+      return pad.left + (index / (data.length - 1)) * plotW;
+    } else {
+      const step = plotW / data.length;
+      return pad.left + step * index + step / 2;
+    }
+  }
+
+  function showTooltip(xPx, yPx, title, mainText, badgeText, subText) {
+    ttTitle.textContent = title;
+    ttVal.textContent = mainText;
+    if (badgeText) {
+      ttDelta.style.display = 'inline-block';
+      ttDelta.textContent = badgeText;
+    } else {
+      ttDelta.style.display = 'none';
+    }
+    ttSub.textContent = subText;
+
+    const rect = svg.getBoundingClientRect();
+    const scaleX = rect.width / width;
+    const scaleY = rect.height / height;
+
+    tooltip.style.left = (xPx * scaleX) + 'px';
+    tooltip.style.top = (yPx * scaleY) + 'px';
+    tooltip.classList.add('visible');
+  }
+
+  function hideTooltip() {
+    tooltip.classList.remove('visible');
+  }
+
+  function createSvgEl(tag, attrs = {}) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, v);
+    }
+    return el;
+  }
+
+  function render() {
+    svg.innerHTML = '';
+
+    const defs = createSvgEl('defs');
+    const grad = createSvgEl('linearGradient', { id: 'mainGrad', x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+    grad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': 'var(--accent-1)' }));
+    grad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': 'var(--accent-2)' }));
+    defs.appendChild(grad);
+
+    const areaGrad = createSvgEl('linearGradient', { id: 'areaGrad', x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
+    areaGrad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': 'var(--accent-1)', 'stop-opacity': '0.22' }));
+    areaGrad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': 'var(--accent-2)', 'stop-opacity': '0.0' }));
+    defs.appendChild(areaGrad);
+
+    const barGrad = createSvgEl('linearGradient', { id: 'barGrad', x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
+    barGrad.appendChild(createSvgEl('stop', { offset: '0%', 'stop-color': 'var(--accent-1)' }));
+    barGrad.appendChild(createSvgEl('stop', { offset: '100%', 'stop-color': 'var(--accent-2)' }));
+    defs.appendChild(barGrad);
+
+    svg.appendChild(defs);
+
+    yTicks.forEach(t => {
+      const y = getY(t);
+      svg.appendChild(createSvgEl('line', {
+        x1: pad.left,
+        y1: y,
+        x2: width - pad.right,
+        y2: y,
+        class: 'grid-line'
+      }));
+
+      const txt = createSvgEl('text', {
+        x: pad.left - 14,
+        y: y + 4,
+        'text-anchor': 'end',
+        class: 'axis-label'
+      });
+      txt.textContent = t;
+      svg.appendChild(txt);
+    });
+
+    const baselineY = getY(yMin);
+    svg.appendChild(createSvgEl('line', {
+      x1: pad.left,
+      y1: baselineY,
+      x2: width - pad.right,
+      y2: baselineY,
+      stroke: 'var(--border-subtle)',
+      'stroke-width': 1.5
+    }));
+
+    const coords = data.map((d, i) => ({
+      x: getX(i),
+      y: getY(d.value),
+      ...d,
+      index: i
+    }));
+
+    if (chartType === 'line') {
+      let areaD = `M ${coords[0].x} ${baselineY} `;
+      coords.forEach(c => { areaD += `L ${c.x} ${c.y} `; });
+      areaD += `L ${coords[coords.length - 1].x} ${baselineY} Z`;
+
+      svg.appendChild(createSvgEl('path', {
+        d: areaD,
+        fill: 'url(#areaGrad)',
+        'pointer-events': 'none'
+      }));
+
+      for (let i = 0; i < coords.length - 1; i++) {
+        const p1 = coords[i];
+        const p2 = coords[i + 1];
+        const diff = +(p2.value - p1.value).toFixed(2);
+        const pct = ((diff / p1.value) * 100).toFixed(1).replace('.', ',');
+
+        const segLine = createSvgEl('line', {
+          x1: p1.x,
+          y1: p1.y,
+          x2: p2.x,
+          y2: p2.y,
+          stroke: 'url(#mainGrad)',
+          class: 'segment-line'
+        });
+        svg.appendChild(segLine);
+
+        const midX = (p1.x + p2.x) / 2;
+        const midY = (p1.y + p2.y) / 2;
+
+        if (showDeltas) {
+          const pillG = createSvgEl('g', { 'pointer-events': 'none' });
+          const pillW = 46;
+          const pillH = 22;
+          pillG.appendChild(createSvgEl('rect', {
+            x: midX - pillW / 2,
+            y: midY - pillH - 10,
+            width: pillW,
+            height: pillH,
+            rx: 11,
+            class: 'delta-pill-bg'
+          }));
+          const pillTxt = createSvgEl('text', {
+            x: midX,
+            y: midY - 17,
+            'text-anchor': 'middle',
+            class: 'delta-pill-text'
+          });
+          pillTxt.textContent = fmtSigned(diff);
+          pillG.appendChild(pillTxt);
+          svg.appendChild(pillG);
+        }
+
+        const hitLine = createSvgEl('line', {
+          x1: p1.x,
+          y1: p1.y,
+          x2: p2.x,
+          y2: p2.y,
+          class: 'segment-hit'
+        });
+
+        hitLine.addEventListener('mouseenter', () => {
+          segLine.setAttribute('stroke-width', '8');
+          showTooltip(
+            midX,
+            midY - 12,
+            `Отрезок: ${p1.label} → ${p2.label}`,
+            fmtSigned(diff),
+            `+${pct}%`,
+            `С ${fmt(p1.value)} до ${fmt(p2.value)}`
+          );
+        });
+
+        hitLine.addEventListener('mouseleave', () => {
+          segLine.setAttribute('stroke-width', '4.5');
+          hideTooltip();
+        });
+
+        svg.appendChild(hitLine);
+      }
+
+      coords.forEach((c, idx) => {
+        const prev = idx > 0 ? coords[idx - 1] : null;
+        const diff = prev ? +(c.value - prev.value).toFixed(2) : null;
+        const totalDiff = +(c.value - coords[0].value).toFixed(2);
+
+        const circle = createSvgEl('circle', {
+          cx: c.x,
+          cy: c.y,
+          r: 7,
+          stroke: 'url(#mainGrad)',
+          class: 'point-circle'
+        });
+
+        const valTxt = createSvgEl('text', {
+          x: c.x,
+          y: c.y - 18,
+          'text-anchor': 'middle',
+          class: 'value-label'
+        });
+        valTxt.textContent = fmt(c.value);
+
+        const qTxt = createSvgEl('text', {
+          x: c.x,
+          y: baselineY + 28,
+          'text-anchor': 'middle',
+          class: 'quarter-label'
+        });
+        qTxt.textContent = c.label;
+
+        circle.addEventListener('mouseenter', () => {
+          circle.setAttribute('r', '10');
+          qTxt.classList.add('highlighted');
+          const badge = diff !== null ? `${fmtSigned(diff)} к пред. кв.` : 'Старт';
+          const sub = idx > 0
+            ? `Общий рост с 1 кв. 2025: ${fmtSigned(totalDiff)}`
+            : 'Базовый квартал отсчёта';
+          showTooltip(c.x, c.y - 10, c.label, fmt(c.value), badge, sub);
+        });
+
+        circle.addEventListener('mouseleave', () => {
+          circle.setAttribute('r', '7');
+          qTxt.classList.remove('highlighted');
+          hideTooltip();
+        });
+
+        svg.appendChild(circle);
+        svg.appendChild(valTxt);
+        svg.appendChild(qTxt);
+      });
+
+    } else {
+      const barWidth = 54;
+      coords.forEach((c, idx) => {
+        const prev = idx > 0 ? coords[idx - 1] : null;
+        const diff = prev ? +(c.value - prev.value).toFixed(2) : null;
+        const totalDiff = +(c.value - coords[0].value).toFixed(2);
+        const barH = baselineY - c.y;
+
+        const rect = createSvgEl('rect', {
+          x: c.x - barWidth / 2,
+          y: c.y,
+          width: barWidth,
+          height: barH,
+          rx: 10,
+          fill: 'url(#barGrad)',
+          class: 'bar-rect',
+          opacity: '0.9'
+        });
+
+        const valTxt = createSvgEl('text', {
+          x: c.x,
+          y: c.y - 14,
+          'text-anchor': 'middle',
+          class: 'value-label'
+        });
+        valTxt.textContent = fmt(c.value);
+
+        if (showDeltas && diff !== null) {
+          const pillTxt = createSvgEl('text', {
+            x: c.x,
+            y: c.y + 22,
+            'text-anchor': 'middle',
+            fill: '#ffffff',
+            'font-size': '12px',
+            'font-weight': '700',
+            'pointer-events': 'none'
+          });
+          pillTxt.textContent = fmtSigned(diff);
+          svg.appendChild(rect);
+          svg.appendChild(pillTxt);
+        } else {
+          svg.appendChild(rect);
+        }
+
+        const qTxt = createSvgEl('text', {
+          x: c.x,
+          y: baselineY + 28,
+          'text-anchor': 'middle',
+          class: 'quarter-label'
+        });
+        qTxt.textContent = c.label;
+
+        rect.addEventListener('mouseenter', () => {
+          rect.setAttribute('opacity', '1');
+          qTxt.classList.add('highlighted');
+          const badge = diff !== null ? `${fmtSigned(diff)} к пред. кв.` : 'Старт';
+          const sub = idx > 0
+            ? `Общий рост с 1 кв. 2025: ${fmtSigned(totalDiff)}`
+            : 'Базовый квартал отсчёта';
+          showTooltip(c.x, c.y - 8, c.label, fmt(c.value), badge, sub);
+        });
+
+        rect.addEventListener('mouseleave', () => {
+          rect.setAttribute('opacity', '0.9');
+          qTxt.classList.remove('highlighted');
+          hideTooltip();
+        });
+
+        svg.appendChild(valTxt);
+        svg.appendChild(qTxt);
+      });
+    }
+  }
+
+  function setChartType(type) {
+    chartType = type;
+    document.getElementById('btn-line').classList.toggle('active', type === 'line');
+    document.getElementById('btn-bar').classList.toggle('active', type === 'bar');
+    render();
+  }
+
+  function toggleDeltas() {
+    showDeltas = !showDeltas;
+    document.getElementById('btn-deltas').classList.toggle('active', showDeltas);
+    render();
+  }
+
+  function setTheme(theme, el) {
+    document.body.className = document.body.classList.contains('clean-mode') ? 'clean-mode' : '';
+    if (theme !== 'default') {
+      document.body.classList.add('theme-' + theme);
+    }
+    document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+    el.classList.add('active');
+    render();
+  }
+
+  function toggleCleanMode() {
+    document.body.classList.toggle('clean-mode');
+  }
+
+  render();
+</script>
+</body>
+</html>
